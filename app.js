@@ -208,12 +208,16 @@
     const checks = Object.keys(st.checks).sort().map(function (d) {
       return d + '=' + st.checks[d].slice().sort().join(',');
     });
+    const extraKeys = Object.keys(st.extra || {}).sort().map(function (k) {
+      return k + '=' + JSON.stringify(st.extra[k]);
+    });
     return JSON.stringify({
       g: st.goal,
       r: st.reward,
       s: st.seeded,
       t: KIDS.map(function (k) { return st.tasks[k.id].map(function (t) { return t.id + '~' + t.title; }); }),
-      c: checks
+      c: checks,
+      x: extraKeys
     });
   }
   /** 할 일·목표처럼 눈에 보이는 내용만 비교 (동기화 토스트용) */
