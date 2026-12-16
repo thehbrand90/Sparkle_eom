@@ -127,7 +127,8 @@ input{font:inherit;color:inherit}
   padding:16px 16px 15px;box-shadow:var(--shadow);margin-bottom:20px;
 }
 .star-card::before{
-  content:"✨";position:absolute;right:-4px;top:-10px;font-size:62px;opacity:.13;transform:rotate(12deg);
+  content:"";position:absolute;right:-46px;top:-52px;width:158px;height:158px;border-radius:50%;
+  background:radial-gradient(circle,rgba(240,162,182,.26),rgba(240,162,182,0) 70%);
 }
 .star-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .star-label{font-size:12px;font-weight:800;color:var(--muted);letter-spacing:-.2px}
