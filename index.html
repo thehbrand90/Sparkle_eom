@@ -3,68 +3,108 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#fff7f1">
+<meta name="theme-color" content="#fff8f2">
 <meta name="color-scheme" content="light">
-<meta name="description" content="엄마가 준비하고 채원이·주원이가 해내는, 우리 가족의 작은 성장 기록장">
+<meta name="description" content="주원이·채원이가 오늘 할 일을 톡톡 누르고 별을 모으는 반짝하루">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="반짝하루">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<title>채원이·주원이네 반짝하루 🌷</title>
+<title>반짝하루 🌷 주원이·채원이 오늘 할 일</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🌷%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
-<a class="skip-link" href="#main">본문으로 바로 가기</a>
 
-<aside>
-  <a class="brand" href="#home">🌷 <span>반짝하루<small>CHAEWON &amp; JUWON'S LITTLE WORLD</small></span></a>
-  <p class="side-label">우리 가족의 작은 기록</p>
-  <nav id="nav" aria-label="가족 기록장 메뉴"></nav>
-  <div class="side-bottom">
-    <div class="mini-rainbow" aria-hidden="true">🌈</div>
-    <b>함께라서 더 반짝여요</b>
-    <p class="side-quote">작은 하루가 모여<br>소중한 추억이 돼요.</p>
-    <button class="text-button" type="button" onclick="go('settings')">⚙ 저장 · 가족 설정</button>
+<header class="topbar">
+  <div id="syncBadge" class="sync-badge" data-state="connecting" role="status" aria-live="polite">
+    <span class="dot" aria-hidden="true"></span><span id="syncText">연결 중…</span>
   </div>
-</aside>
+  <button id="momBtn" class="mom-btn" type="button" aria-haspopup="dialog" aria-controls="sheet">⚙️ 엄마</button>
+</header>
 
-<div class="shell">
-  <header>
-    <span class="breadcrumb">우리 가족의 행복 아지트 <i aria-hidden="true">✦</i></span>
-    <div class="header-right">
-      <span id="saved"><span class="saved-long">● 이 기기에 자동 저장</span><span class="saved-short">● 기기 저장</span></span>
-      <div class="role-wrap">
-        <button id="roleControl" class="role-control" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="roleMenu" onclick="toggleRoleMenu(event)">🌷 엄마 화면 ▾</button>
-        <div id="roleMenu" class="role-menu" hidden></div>
-      </div>
-      <button class="icon-button" type="button" onclick="go('settings')" aria-label="설정">⚙</button>
+<main class="wrap">
+
+  <div class="kid-tabs" role="group" aria-label="아이 선택">
+    <button class="kid-tab" type="button" data-kid="juwon" aria-pressed="true">
+      <span class="kid-emoji" aria-hidden="true">👧</span>
+      <span class="kid-name">주원이</span>
+      <span class="kid-age">10살</span>
+    </button>
+    <button class="kid-tab" type="button" data-kid="chaewon" aria-pressed="false">
+      <span class="kid-emoji" aria-hidden="true">👦</span>
+      <span class="kid-name">채원이</span>
+      <span class="kid-age">6살</span>
+    </button>
+  </div>
+
+  <section class="star-card" aria-label="이번 주 우리 가족 별">
+    <div class="star-head">
+      <span class="star-label">이번 주 우리 가족 별</span>
+      <span class="star-count"><span class="star-glyph" aria-hidden="true">⭐</span><b id="starNow">0</b><span class="star-goal">/ <span id="starGoal">15</span></span></span>
     </div>
+    <div class="bar" role="progressbar" aria-label="이번 주 별 모으기" aria-valuemin="0" aria-valuemax="15" aria-valuenow="0" id="starBar">
+      <div id="barFill" class="bar-fill"></div>
+    </div>
+    <p class="star-hint" id="starHint">15개 더 모으면 선물이 와요!</p>
+    <p class="goal-text" id="goalText">주말에 뽀삐의 재미난 비밀 동화 듣기! 🎧</p>
+    <div id="goalBanner" class="goal-banner" hidden>
+      <b>🎉 목표 달성!</b>
+      <span id="goalBannerText"></span>
+    </div>
+  </section>
+
+  <div class="tasks-head">
+    <h2 class="tasks-title" id="tasksTitle">주원이 오늘 할 일</h2>
+    <span class="tasks-date" id="tasksDate"></span>
+  </div>
+  <div id="taskList" class="task-list"></div>
+  <p id="taskEmpty" class="task-empty" hidden>엄마가 할 일을 준비 중이에요 🌷</p>
+  <p class="tap-hint">다 했으면 카드를 콕 눌러요 · 별이 하나 생겨요 ⭐</p>
+
+</main>
+
+<div id="celebrate" class="celebrate" aria-hidden="true"></div>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toastText"></span></div>
+
+<div id="scrim" class="scrim" hidden></div>
+
+<section id="sheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheet-grip" aria-hidden="true"></div>
+  <header class="sheet-head">
+    <h2 id="sheetTitle">엄마 설정</h2>
+    <button id="sheetClose" class="sheet-close" type="button" aria-label="닫기">✕</button>
   </header>
 
-  <main id="main" tabindex="-1"></main>
+  <div class="sheet-body">
+    <section class="sec">
+      <h3 class="sec-title">오늘 할 일 관리</h3>
+      <div id="editGroups"></div>
+    </section>
 
-  <footer>채원공주와 주원이, 엄마, 아빠의 소중한 하루를 담아요. ♡</footer>
-</div>
+    <section class="sec">
+      <h3 class="sec-title">이번 주 목표</h3>
+      <div class="goal-row">
+        <button id="goalMinus" class="step-btn" type="button" aria-label="목표 별 하나 줄이기">−</button>
+        <div class="goal-value"><b id="goalNow">15</b><span>개</span></div>
+        <button id="goalPlus" class="step-btn" type="button" aria-label="목표 별 하나 늘리기">+</button>
+      </div>
+      <label class="field-label" for="rewardInput">목표를 채우면 받을 선물 · 보상 문구</label>
+      <input id="rewardInput" class="reward-input" type="text" maxlength="80" autocomplete="off" enterkeyhint="done">
+    </section>
 
-<div id="toast" role="status" aria-live="polite"><span id="toastText"></span><button id="toastAction" type="button" hidden></button></div>
+    <section class="sec">
+      <h3 class="sec-title">이번 주 별</h3>
+      <button id="resetBtn" class="reset-btn" type="button">이번 주 별 초기화</button>
+      <p class="reset-note">이번 주에 모은 별만 0개로 돌아가요. 할 일 목록은 그대로예요.</p>
+    </section>
 
-<dialog id="dialog" aria-labelledby="dialogTitle">
-  <form id="dialogForm">
-    <button type="button" class="close" id="dialogClose" aria-label="닫기">×</button>
-    <h2 id="dialogTitle"></h2>
-    <div id="dialogBody"></div>
-    <div id="dialogFields"></div>
-    <div class="dialog-actions">
-      <button type="button" class="secondary" id="dialogCancel">취소</button>
-      <button type="submit" class="primary" id="dialogSubmit">저장하기 ♡</button>
-    </div>
-  </form>
-</dialog>
-
-<input type="file" id="photoInput" accept="image/*" hidden>
-<input type="file" id="importInput" accept="application/json,.json" hidden>
+    <p class="sync-note" id="syncNote">가족 공유 상태를 확인하는 중…</p>
+    <p class="ver-note">반짝하루 · 엄마와 아이가 같은 화면을 함께 봐요 ☁</p>
+  </div>
+</section>
 
 <noscript><p style="padding:24px;text-align:center">반짝하루를 보려면 브라우저의 자바스크립트를 켜 주세요.</p></noscript>
-<script src="app.js"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
