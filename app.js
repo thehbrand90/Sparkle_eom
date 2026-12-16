@@ -19,17 +19,81 @@
   const DEFAULT_GOAL = 15;
   const DEFAULT_REWARD = '주말에 뽀삐의 재미난 비밀 동화 듣기! 🎧';
   const MAX_TITLE = 40;
+  const DATA_VERSION = 5;
 
+  /* 첫째 채원이(10살·딸) 먼저, 둘째 주원이(6살·아들) 다음 */
   const KIDS = [
-    { id: 'juwon', name: '주원이', age: '10살', emoji: '👧', tone: 3 },
-    { id: 'chaewon', name: '채원이', age: '6살', emoji: '👦', tone: 0 }
+    { id: 'chaewon', name: '채원이', age: '10살', emoji: '👧', tone: 3 },
+    { id: 'juwon', name: '주원이', age: '6살', emoji: '👦', tone: 0 }
   ];
   const KID_BY = {};
   KIDS.forEach(function (k) { KID_BY[k.id] = k; });
 
+  /* ------------------------------------------------- 요일(월~일) */
+  const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const DAY_KO = { mon: '월', tue: '화', wed: '수', thu: '목', fri: '금', sat: '토', sun: '일' };
+  const DAY_FULL = { mon: '월요일', tue: '화요일', wed: '수요일', thu: '목요일', fri: '금요일', sat: '토요일', sun: '일요일' };
+  const ALL_DAYS = DAY_KEYS.slice();
+  const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri'];
+  const WEEKEND = ['sat', 'sun'];
+
+  const DOW_FMT = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Seoul', weekday: 'short' });
+  const DOW_MAP = { Mon: 'mon', Tue: 'tue', Wed: 'wed', Thu: 'thu', Fri: 'fri', Sat: 'sat', Sun: 'sun' };
+  function todayDow() { return DOW_MAP[DOW_FMT.format(new Date())] || 'mon'; }
+
+  /** 'all' · 'weekdays' · 'weekend' · ['mon','wed'] 등 여러 모양을 월~일 배열로 */
+  function normalizeDays(v) {
+    let list;
+    if (Array.isArray(v)) list = v;
+    else if (typeof v === 'string') {
+      const s = v.trim().toLowerCase();
+      if (s === 'all' || s === 'daily' || s === 'everyday') list = ALL_DAYS.slice();
+      else if (s === 'weekdays' || s === 'weekday') list = WEEKDAYS.slice();
+      else if (s === 'weekend') list = WEEKEND.slice();
+      else list = s.split(/[^a-z]+/).filter(Boolean);
+    } else list = ALL_DAYS.slice();
+    const out = [];
+    DAY_KEYS.forEach(function (d) { if (list.indexOf(d) >= 0) out.push(d); });
+    return out.length ? out : ALL_DAYS.slice();
+  }
+  function sameDays(a, b) {
+    return a.length === b.length && a.every(function (d, i) { return d === b[i]; });
+  }
+  /** '매일' · '평일 (월~금)' · '월·수·금' */
+  function dayLabel(days) {
+    const list = normalizeDays(days);
+    if (sameDays(list, ALL_DAYS)) return '매일';
+    if (sameDays(list, WEEKDAYS)) return '평일 (월~금)';
+    if (sameDays(list, WEEKEND)) return '주말 (토·일)';
+    return list.map(function (d) { return DAY_KO[d]; }).join('·');
+  }
+  function runsOn(task, dow) {
+    return normalizeDays(task.days).indexOf(dow) >= 0;
+  }
+
+  /* 기본 할 일 · 요일별 (v5) */
   const DEFAULT_TASKS = {
-    juwon: ['책가방 챙기기', '수학 숙제 하기', '책 15분 읽기', '양치하기'],
-    chaewon: ['장난감 정리하기', '그림·한글 놀이', '밥 잘 먹기', '양치하기']
+    chaewon: [
+      { id: 'chaewon-t1', title: '책가방 정리', days: ALL_DAYS },
+      { id: 'chaewon-t2', title: '옷 정리', days: ALL_DAYS },
+      { id: 'chaewon-t3', title: '양치하기', days: ALL_DAYS },
+      { id: 'chaewon-t4', title: '책 한 권 읽기', days: ALL_DAYS },
+      { id: 'chaewon-t5', title: '수학 프린트', days: WEEKDAYS },
+      { id: 'chaewon-t6', title: '독해 숙제', days: WEEKDAYS },
+      { id: 'chaewon-t7', title: '영어 단어 밀크티 1강', days: ['mon', 'wed', 'fri'] },
+      { id: 'chaewon-t8', title: '과학 밀크티 1강 (4학년) + 문제집 (엄마랑)', days: ['mon', 'wed', 'fri'] },
+      { id: 'chaewon-t9', title: '사회 밀크티 1강 (4학년) + 문제집 (엄마랑)', days: ['tue', 'thu'] }
+    ],
+    juwon: [
+      { id: 'juwon-t1', title: '책가방 정리', days: ALL_DAYS },
+      { id: 'juwon-t2', title: '옷 정리', days: ALL_DAYS },
+      { id: 'juwon-t3', title: '양치하기', days: ALL_DAYS },
+      { id: 'juwon-t4', title: '책 한 권 읽기', days: ALL_DAYS },
+      { id: 'juwon-t5', title: '밀크티 하기', days: WEEKDAYS },
+      { id: 'juwon-t6', title: '영어 손학습지', days: ['mon', 'wed'] },
+      { id: 'juwon-t7', title: '한글 손학습지', days: ['tue', 'thu'] },
+      { id: 'juwon-t8', title: '그림 그리기', days: ['fri'] }
+    ]
   };
 
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -85,30 +149,34 @@
   }
 
   /* ----------------------------------------------------------- 3. 상태 */
-  function seedState() {
-    const tasks = { juwon: [], chaewon: [] };
+  function defaultTasks() {
+    const tasks = { chaewon: [], juwon: [] };
     KIDS.forEach(function (k) {
-      (DEFAULT_TASKS[k.id] || []).forEach(function (title, i) {
-        tasks[k.id].push({ id: k.id + '-' + (i + 1), title: title });
+      (DEFAULT_TASKS[k.id] || []).forEach(function (t) {
+        tasks[k.id].push({ id: t.id, title: t.title, days: normalizeDays(t.days) });
       });
     });
+    return tasks;
+  }
+
+  function seedState() {
     return {
       goal: DEFAULT_GOAL,
       reward: DEFAULT_REWARD,
-      seeded: { juwon: true, chaewon: true },
-      tasks: tasks,
+      seeded: { chaewon: true, juwon: true },
+      tasks: defaultTasks(),
       checks: {},
       extra: {}
     };
   }
 
-  /** 서버/기기의 JSON을 화면용 상태로. 예전 구조(사람 id child/child2)면 null. */
+  /** 서버/기기의 JSON을 화면용 상태로. v5보다 예전 데이터면 null(새 목록으로 다시 시작). */
   function parseState(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-    const isNew = Number(raw.version) >= 4 || !!raw.seeded;
+    const isNew = Number(raw.version) >= DATA_VERSION;
+    if (!isNew) return null;
 
-    const tasks = { juwon: [], chaewon: [] };
-    let found = false;
+    const tasks = { chaewon: [], juwon: [] };
     (Array.isArray(raw.tasks) ? raw.tasks : []).forEach(function (t) {
       if (!t || typeof t !== 'object') return;
       const kid = t.person;
@@ -117,29 +185,27 @@
       if (!title) return;
       const id = safeId(t.id) || uid();
       if (tasks[kid].some(function (x) { return x.id === id; })) return;
-      tasks[kid].push({ id: id, title: title });
-      found = true;
+      tasks[kid].push({ id: id, title: title, days: normalizeDays(t.days) });
     });
-    if (!isNew && !found) return null;
 
-    const seeded = { juwon: true, chaewon: true };
+    const seeded = { chaewon: true, juwon: true };
     if (raw.seeded && typeof raw.seeded === 'object') {
       KIDS.forEach(function (k) { seeded[k.id] = raw.seeded[k.id] !== false; });
-    } else if (!isNew) {
-      KIDS.forEach(function (k) { seeded[k.id] = found; });
     }
-    KIDS.forEach(function (k) {
-      if (!seeded[k.id] && !tasks[k.id].length) {
-        (DEFAULT_TASKS[k.id] || []).forEach(function (title, i) {
-          tasks[k.id].push({ id: k.id + '-' + (i + 1), title: title });
-        });
-        seeded[k.id] = true;
-      }
-    });
 
     const valid = {};
     KIDS.forEach(function (k) {
       tasks[k.id].forEach(function (t) { valid[t.id] = true; });
+    });
+    /* 할 일이 하나도 없는 아이는 기본 목록으로 */
+    KIDS.forEach(function (k) {
+      if (!tasks[k.id].length) {
+        (DEFAULT_TASKS[k.id] || []).forEach(function (t) {
+          tasks[k.id].push({ id: t.id, title: t.title, days: normalizeDays(t.days) });
+          valid[t.id] = true;
+        });
+        seeded[k.id] = true;
+      }
     });
 
     const range = weekRange();
@@ -176,7 +242,16 @@
     const tasks = [];
     KIDS.forEach(function (k) {
       (state.tasks[k.id] || []).forEach(function (t) {
-        tasks.push({ id: t.id, person: k.id, kind: 'routine', title: t.title, detail: '', reward: 0, repeat: true });
+        tasks.push({
+          id: t.id,
+          person: k.id,
+          kind: 'routine',
+          title: t.title,
+          detail: '',
+          reward: 0,
+          repeat: true,
+          days: normalizeDays(t.days)
+        });
       });
     });
 
@@ -193,7 +268,7 @@
     }).concat([{ id: 'mom', name: '엄마', emoji: '🌷', note: '', photo: '', tone: 1, role: 'parent' }]);
 
     return Object.assign({}, state.extra, {
-      version: 4,
+      version: DATA_VERSION,
       lite: 1,
       people: people,
       tasks: tasks,
@@ -215,7 +290,9 @@
       g: st.goal,
       r: st.reward,
       s: st.seeded,
-      t: KIDS.map(function (k) { return st.tasks[k.id].map(function (t) { return t.id + '~' + t.title; }); }),
+      t: KIDS.map(function (k) {
+        return st.tasks[k.id].map(function (t) { return t.id + '~' + t.title + '~' + normalizeDays(t.days).join(''); });
+      }),
       c: checks,
       x: extraKeys
     });
@@ -225,7 +302,9 @@
     return JSON.stringify({
       g: st.goal,
       r: st.reward,
-      t: KIDS.map(function (k) { return st.tasks[k.id].map(function (t) { return t.id + '~' + t.title; }); })
+      t: KIDS.map(function (k) {
+        return st.tasks[k.id].map(function (t) { return t.id + '~' + t.title + '~' + normalizeDays(t.days).join(''); });
+      })
     });
   }
 
@@ -257,6 +336,13 @@
       return raw ? parseState(JSON.parse(raw)) : null;
     } catch (e) { return null; }
   }
+  /** 구버전 캐시 원본 (예전 기록을 살려 두기 위해) */
+  function loadLocalRaw() {
+    try {
+      const raw = localStorage.getItem(STATE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
   function loadPrefs() {
     try {
       const p = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}');
@@ -264,11 +350,17 @@
     } catch (e) { return {}; }
   }
   function savePrefs() {
+    prefs.v = DATA_VERSION;
     try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* 무시 */ }
   }
 
   let state = null;
   let prefs = loadPrefs();
+  /* 예전 화면에서 고른 탭이 남아 있으면 한 번 초기화 (이제 채원이가 먼저) */
+  if (prefs.v !== DATA_VERSION) {
+    prefs = { v: DATA_VERSION };
+    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch (e) { /* 무시 */ }
+  }
   let activeKid = KID_BY[prefs.activeKid] ? prefs.activeKid : KIDS[0].id;
   let sheetOpen = false;
   let resetArmed = false;
@@ -521,7 +613,10 @@
     host.textContent = '';
     const today = dayKey();
     const done = state.checks[today] || [];
-    const list = state.tasks[kid.id] || [];
+    const all = state.tasks[kid.id] || [];
+    const dow = todayDow();
+    /* 오늘 요일에 해당하는 할 일만 보여 줘요 */
+    const list = all.filter(function (t) { return runsOn(t, dow); });
 
     list.forEach(function (t) {
       const isDone = done.indexOf(t.id) >= 0;
@@ -548,7 +643,10 @@
     });
 
     const empty = $('#taskEmpty');
-    if (empty) empty.hidden = list.length > 0;
+    if (empty) {
+      empty.hidden = list.length > 0;
+      empty.textContent = all.length ? '오늘(' + DAY_FULL[dow] + ')은 할 일이 없어요 🌷' : '엄마가 할 일을 준비 중이에요 🌷';
+    }
   }
 
   function pulseStar() {
@@ -695,12 +793,19 @@
       nm.textContent = k.name + ' (' + k.age + ')';
       head.appendChild(em);
       head.appendChild(nm);
+      const todayCount = document.createElement('span');
+      todayCount.className = 'g-today';
+      todayCount.textContent = '오늘 ' + DAY_FULL[todayDow()] + ' ' + (state.tasks[k.id] || []).filter(function (t) { return runsOn(t, todayDow()); }).length + '개';
+      head.appendChild(todayCount);
       group.appendChild(head);
 
       const rows = document.createElement('div');
       rows.className = 'edit-rows';
 
       (state.tasks[k.id] || []).forEach(function (t) {
+        const wrap = document.createElement('div');
+        wrap.className = 'edit-item';
+
         const row = document.createElement('div');
         row.className = 'edit-row';
 
@@ -713,6 +818,7 @@
         input.setAttribute('aria-label', k.name + ' 할 일');
         input.addEventListener('input', function () {
           t.title = input.value;
+          renderTasks();
           save({ pushDelay: 1200 });
         });
         input.addEventListener('blur', function () {
@@ -736,7 +842,55 @@
 
         row.appendChild(input);
         row.appendChild(del);
-        rows.appendChild(row);
+
+        /* 요일 고르기 · 월~일 조그만 버튼 */
+        const dayRow = document.createElement('div');
+        dayRow.className = 'day-row';
+        dayRow.setAttribute('role', 'group');
+        dayRow.setAttribute('aria-label', (t.title || '할 일') + ' 하는 요일');
+        DAY_KEYS.forEach(function (dk) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          const on = normalizeDays(t.days).indexOf(dk) >= 0;
+          chip.className = 'day-chip' + (on ? ' on' : '');
+          chip.textContent = DAY_KO[dk];
+          chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+          chip.addEventListener('click', function () {
+            let list = normalizeDays(t.days);
+            const i = list.indexOf(dk);
+            if (i >= 0) {
+              if (list.length === 1) { toast('요일은 하루는 남겨 둬요 🌷'); return; }
+              list.splice(i, 1);
+            } else {
+              list.push(dk);
+            }
+            t.days = DAY_KEYS.filter(function (d) { return list.indexOf(d) >= 0; });
+            save();
+            const label = wrap.querySelector('.day-sum');
+            if (label) label.textContent = dayLabel(t.days);
+            DAY_KEYS.forEach(function (d2, idx) {
+              const btns = dayRow.querySelectorAll('.day-chip');
+              const b = btns[idx];
+              if (!b) return;
+              const yes = t.days.indexOf(d2) >= 0;
+              b.className = 'day-chip' + (yes ? ' on' : '');
+              b.setAttribute('aria-pressed', yes ? 'true' : 'false');
+            });
+            const cnt = head.querySelector('.g-today');
+            if (cnt) cnt.textContent = '오늘 ' + DAY_FULL[todayDow()] + ' ' + (state.tasks[k.id] || []).filter(function (x) { return runsOn(x, todayDow()); }).length + '개';
+            renderTasks();
+          });
+          dayRow.appendChild(chip);
+        });
+
+        const sum = document.createElement('span');
+        sum.className = 'day-sum';
+        sum.textContent = dayLabel(t.days);
+        dayRow.appendChild(sum);
+
+        wrap.appendChild(row);
+        wrap.appendChild(dayRow);
+        rows.appendChild(wrap);
       });
 
       group.appendChild(rows);
@@ -746,7 +900,7 @@
       add.className = 'add-btn';
       add.textContent = '+ ' + k.name + ' 할 일 추가';
       add.addEventListener('click', function () {
-        const fresh = { id: uid(), title: '' };
+        const fresh = { id: uid(), title: '', days: ALL_DAYS.slice() };
         state.tasks[k.id].push(fresh);
         save();
         renderSheet();
@@ -882,7 +1036,16 @@
   }
 
   function boot() {
-    state = loadLocal() || seedState();
+    const local = loadLocal();
+    if (local) {
+      state = local;
+    } else {
+      /* 처음이거나 구버전(v4 이하) 캐시 → 새 나이·새 할 일 목록으로 깔끔히 교체 */
+      state = seedState();
+      const stale = loadLocalRaw();
+      if (stale) state.extra = legacyOf(stale);
+      saveLocal(true);
+    }
     bindEvents();
     render();
     startSync();
