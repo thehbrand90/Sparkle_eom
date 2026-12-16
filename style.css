@@ -322,6 +322,16 @@ input{font:inherit;color:inherit}
 
 @keyframes popIn{0%{transform:scale(.94);opacity:0}100%{transform:scale(1);opacity:1}}
 
+/* ---------------------------------------- 보기 모드 (?mode=kids · ?mode=view) */
+body.mode-kids .mom-btn,
+body.mode-view .mom-btn{display:none !important}
+body.mode-kids #sheet,body.mode-kids #scrim,
+body.mode-view #sheet,body.mode-view #scrim{display:none !important}
+body.mode-view .task{cursor:default}
+body.mode-view .task:active{transform:none}
+body.mode-view .task.readonly:disabled{opacity:1;color:inherit;-webkit-text-fill-color:currentColor}
+body.mode-view .tap-hint{display:none !important}
+
 /* 아주 작은 화면 보정 */
 @media (max-width:340px){
   .task .task-title{font-size:16.5px}

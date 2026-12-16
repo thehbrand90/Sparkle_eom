@@ -21,6 +21,26 @@
   const MAX_TITLE = 40;
   const DATA_VERSION = 5;
 
+  /* ----------------------------------------------------------- 0. 보기 모드
+     ?mode=kids : 아이들·가족 공유용 — ⚙️ 엄마 버튼·설정 시트 완전 숨김/차단
+     ?mode=view : 읽기 전용 — kids와 같고 할 일 체크 클릭도 비활성화
+     파라미터 없음 : 기존과 동일 (엄마 설정 가능) */
+  function readMode() {
+    try {
+      const q = (typeof window !== 'undefined' && window.location && window.location.search) || '';
+      if (!q) return '';
+      if (typeof URLSearchParams !== 'undefined') {
+        return String(new URLSearchParams(q).get('mode') || '').trim().toLowerCase();
+      }
+      const m = /[?&]mode=([^&#]*)/.exec(q);
+      return m ? decodeURIComponent(m[1]).trim().toLowerCase() : '';
+    } catch (e) { return ''; }
+  }
+  const MODE = readMode();
+  const KIDS_MODE = MODE === 'kids';
+  const VIEW_MODE = MODE === 'view';
+  const LOCKED_MODE = KIDS_MODE || VIEW_MODE;
+
   /* 첫째 채원이(10살·딸) 먼저, 둘째 주원이(6살·아들) 다음 */
   const KIDS = [
     { id: 'chaewon', name: '채원이', age: '10살', emoji: '👧', tone: 3 },
@@ -622,10 +642,17 @@
       const isDone = done.indexOf(t.id) >= 0;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'task' + (isDone ? ' done' : '');
+      btn.className = 'task' + (isDone ? ' done' : '') + (VIEW_MODE ? ' readonly' : '');
       btn.dataset.id = t.id;
       btn.setAttribute('aria-pressed', isDone ? 'true' : 'false');
-      btn.setAttribute('aria-label', t.title + (isDone ? ' · 완료' : ' · 누르면 완료'));
+      if (VIEW_MODE) {
+        /* ?mode=view : 완전 읽기 전용 — 클릭해도 아무 변화 없음 */
+        btn.disabled = true;
+        btn.setAttribute('aria-disabled', 'true');
+        btn.setAttribute('aria-label', t.title + (isDone ? ' · 완료' : ''));
+      } else {
+        btn.setAttribute('aria-label', t.title + (isDone ? ' · 완료' : ' · 누르면 완료'));
+      }
 
       const tick = document.createElement('span');
       tick.className = 'tick';
@@ -638,7 +665,7 @@
 
       btn.appendChild(tick);
       btn.appendChild(label);
-      btn.addEventListener('click', function () { onTaskClick(btn, t.id); });
+      if (!VIEW_MODE) btn.addEventListener('click', function () { onTaskClick(btn, t.id); });
       host.appendChild(btn);
     });
 
@@ -659,6 +686,7 @@
   }
 
   function onTaskClick(btn, id) {
+    if (VIEW_MODE) return;
     const today = dayKey();
     let list = state.checks[today];
     if (!Array.isArray(list)) { list = []; state.checks[today] = list; }
@@ -914,6 +942,7 @@
   }
 
   function openSheet() {
+    if (LOCKED_MODE) return; /* ?mode=kids · ?mode=view : 설정 시트 절대 안 열림 */
     if (sheetOpen) return;
     sheetOpen = true;
     renderSheet();
@@ -974,7 +1003,7 @@
     });
 
     const momBtn = $('#momBtn');
-    if (momBtn) momBtn.addEventListener('click', openSheet);
+    if (momBtn && !LOCKED_MODE) momBtn.addEventListener('click', openSheet);
     const sheetClose = $('#sheetClose');
     if (sheetClose) sheetClose.addEventListener('click', closeSheet);
     const scrim = $('#scrim');
@@ -1035,7 +1064,26 @@
     }
   }
 
+  function applyMode() {
+    if (!LOCKED_MODE) return;
+    document.body.classList.add(KIDS_MODE ? 'mode-kids' : 'mode-view');
+    const momBtn = $('#momBtn');
+    if (momBtn) {
+      momBtn.hidden = true;
+      momBtn.style.display = 'none';
+      momBtn.setAttribute('aria-hidden', 'true');
+      momBtn.tabIndex = -1;
+    }
+    const sheet = $('#sheet');
+    const scrim = $('#scrim');
+    if (sheet) sheet.hidden = true;
+    if (scrim) scrim.hidden = true;
+    const hint = document.querySelector('.tap-hint');
+    if (hint && VIEW_MODE) hint.hidden = true;
+  }
+
   function boot() {
+    applyMode();
     const local = loadLocal();
     if (local) {
       state = local;
